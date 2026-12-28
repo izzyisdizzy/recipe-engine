@@ -16,6 +16,11 @@ describe('recipeSchema vegan', () => {
     expect(schema.parse({ ...base, vegan: { ingredients } }).vegan).toEqual({ ingredients });
   });
 
+  it('rejects empty steps or notes, which would read as "none" rather than "inherit"', () => {
+    expect(schema.safeParse({ ...base, vegan: { ingredients, steps: [] } }).success).toBe(false);
+    expect(schema.safeParse({ ...base, vegan: { ingredients, notes: [] } }).success).toBe(false);
+  });
+
   it('rejects a vegan version with no ingredients', () => {
     expect(schema.safeParse({ ...base, vegan: { notes: ['Swap the butter.'] } }).success).toBe(false);
     expect(schema.safeParse({ ...base, vegan: { ingredients: [] } }).success).toBe(false);

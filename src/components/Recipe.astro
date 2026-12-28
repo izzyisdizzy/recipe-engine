@@ -142,6 +142,10 @@ function buildVersion({ id, ingredients, steps }: Version) {
 const versions = [buildVersion({ id: 'original', ingredients, steps })];
 if (vegan) versions.push(buildVersion({ id: 'vegan', ingredients: vegan.ingredients, steps: vegan.steps ?? steps }));
 
+// Per recipe, not per version: the chosen scale (and the scaled Serves value) carries across the
+// swap, so the control has to be there to undo it even in a version with nothing to scale.
+const anyScalable = versions.some((v) => v.anyScalable);
+
 // Notes the vegan version doesn't replace belong to both, so they carry no version and never hide.
 const noteSets: { id?: Version['id']; suffix: string; notes: string[] }[] = vegan?.notes
   ? [
@@ -206,11 +210,11 @@ const noteSets: { id?: Version['id']; suffix: string; notes: string[] }[] = vega
         <div class="rx-section__head">
           <h2 id={`rx-ingredients${v.suffix}`} class="rx-h2">Ingredients</h2>
           <div class="rx-section__tools">
-            {v.anyScalable && <ScaleControl />}
+            {anyScalable && <ScaleControl />}
             {v.anyConvertible && <UnitsToggle />}
           </div>
         </div>
-        {v.anyScalable && <p class="rx-scale-note" role="status" data-scale-status></p>}
+        {anyScalable && <p class="rx-scale-note" role="status" data-scale-status></p>}
         <div id={`ingredients-list${v.suffix}`} class="rx-ingredients" data-units="us">
           {v.ingredientGroups.map((group) => (
             <div>
@@ -241,7 +245,7 @@ const noteSets: { id?: Version['id']; suffix: string; notes: string[] }[] = vega
             {v.anyStepAmounts && <UnitsToggle label="Ingredient units in steps" />}
           </div>
         </div>
-        {v.anyScalable && (
+        {anyScalable && (
           <p class="rx-scale-note rx-scale-note--steps">Amounts written into the step text aren't scaled.</p>
         )}
         {v.stepGroups.map((group) => (

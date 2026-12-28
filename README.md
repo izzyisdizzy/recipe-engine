@@ -130,7 +130,7 @@ vegan:
 
 `[[key]]` references, including those in reused steps, resolve against the vegan ingredients, so
 give a swap the original's `key` (as above) or the build fails. Everything else (title, tools,
-times, yield, oven) is shared. Units, scale and "Show amounts" carry across the swap; a recipe
+times, yield, oven) is shared. `steps` and `notes` can't be empty lists. Units, scale and "Show amounts" carry across the swap; a recipe
 always opens on the original. The vegan windows get the ids `rx-ingredients-vegan`,
 `rx-steps-vegan` and `rx-notes-vegan`.
 

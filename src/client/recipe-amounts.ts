@@ -49,12 +49,13 @@ export function applyInlineAmounts(on: boolean): void {
 
 /**
  * Wire the "Show amounts" / "Hide amounts" buttons, seeded from the stored preference. A recipe
- * with a vegan version renders one per version; like the units toggle, they are one control.
+ * with a vegan version renders one per version; like the units toggle, they are one control. A
+ * single button (or null, for none) is accepted too.
  */
 export function initAmountsToggle(
-  btns: Iterable<HTMLElement> = document.querySelectorAll<HTMLElement>('[data-amounts-toggle]')
+  btns: Iterable<HTMLElement> | HTMLElement | null = document.querySelectorAll<HTMLElement>('[data-amounts-toggle]')
 ): void {
-  const buttons = Array.from(btns);
+  const buttons = btns instanceof HTMLElement ? [btns] : Array.from(btns ?? []);
   if (buttons.length === 0) return;
 
   const apply = (on: boolean) => {

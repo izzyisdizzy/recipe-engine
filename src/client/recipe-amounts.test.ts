@@ -152,7 +152,7 @@ describe('applyInlineAmounts', () => {
 describe('initAmountsToggle', () => {
   it('swaps the label and pressed state on click', () => {
     const { toggle } = setup();
-    initAmountsToggle([toggle]);
+    initAmountsToggle(toggle);
     expect(toggle.textContent).toBe('Show amounts');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
 
@@ -170,7 +170,7 @@ describe('initAmountsToggle', () => {
   it('never touches classes — the pressed look is CSS keyed on aria-pressed', () => {
     const { toggle } = setup();
     const before = toggle.className;
-    initAmountsToggle([toggle]);
+    initAmountsToggle(toggle);
     toggle.click();
     expect(toggle.className).toBe(before);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
@@ -189,7 +189,7 @@ describe('initAmountsToggle', () => {
 
   it('persists the choice', () => {
     const { toggle } = setup();
-    initAmountsToggle([toggle]);
+    initAmountsToggle(toggle);
     toggle.click();
     expect(localStorage.getItem(AMOUNTS_KEY)).toBe('inline');
     toggle.click();
@@ -199,7 +199,7 @@ describe('initAmountsToggle', () => {
   it('seeds label, state and mode from storage rather than the static markup', () => {
     localStorage.setItem(AMOUNTS_KEY, 'inline');
     const { toggle, btn } = setup();
-    initAmountsToggle([toggle]);
+    initAmountsToggle(toggle);
 
     expect(toggle.textContent).toBe('Hide amounts');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
@@ -210,14 +210,14 @@ describe('initAmountsToggle', () => {
   it('survives a localStorage that throws', () => {
     vi.stubGlobal('localStorage', throwingStorage());
     const { toggle } = setup();
-    expect(() => initAmountsToggle([toggle])).not.toThrow();
+    expect(() => initAmountsToggle(toggle)).not.toThrow();
     expect(() => toggle.click()).not.toThrow();
     expect(document.documentElement.dataset.amounts).toBe('inline');
   });
 
   it('does nothing when the button is absent', () => {
     setup(false);
-    expect(() => initAmountsToggle()).not.toThrow();
+    expect(() => initAmountsToggle(null)).not.toThrow();
     expect('amounts' in document.documentElement.dataset).toBe(false);
   });
 });

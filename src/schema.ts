@@ -76,7 +76,8 @@ export const recipeSchema = ({ image }: SchemaContext) =>
       .object({
         ingredients: ingredientGroups.min(1),
         steps: stepGroups.min(1).optional(),
-        notes: z.array(z.string()).optional(),
+        // Never empty: /upload can't tell an empty list from "same notes", so it isn't allowed.
+        notes: z.array(z.string()).min(1).optional(),
       })
       .optional(),
     image: image().optional(),
