@@ -158,11 +158,14 @@ const noteSets: { id?: Version['id']; suffix: string; notes: string[] }[] = vega
     <p class="rx-kicker"><span class="dz-tag dz-tag--pink">{category}</span>{vegan && <span class="dz-tag rx-vegan-tag" data-recipe-version="vegan" hidden>vegan</span>}</p>
     <h1 class="rx-title" data-dz-bounce="once">{title}</h1>
     {description && <p class="rx-lede">{description}</p>}
-    <!-- Hidden until client/recipe-version.ts runs, like Print. -->
+    <!-- Hidden until client/recipe-version.ts runs, like Print. The div gives it its own line: the
+         bounced title is inline-block, so it would otherwise flow up beside it. -->
     {vegan && (
-      <button type="button" class="dz-btn dz-btn--ghost dz-btn--sm rx-vegan-btn" data-vegan-toggle aria-pressed="false" hidden>
-        <span aria-hidden="true">🌱</span> Vegan version
-      </button>
+      <div>
+        <button type="button" class="dz-btn dz-btn--ghost dz-btn--sm rx-vegan-btn" data-vegan-toggle aria-pressed="false" hidden>
+          <span aria-hidden="true">🌱</span> Vegan version
+        </button>
+      </div>
     )}
     {(editHref || printable) && (
       <div class="rx-actions">
