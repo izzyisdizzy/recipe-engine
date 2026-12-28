@@ -20,6 +20,36 @@ export const categoryValues = ['main', 'dessert', 'side', 'sauce', 'drink', 'oth
  */
 export const INGREDIENT_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const ingredientGroups = z.array(
+  z.object({
+    group: z.string().optional(),
+    // Each item is structured so the recipe page can convert US measurements to grams.
+    // qty/unit are optional: count or loose items ("1 lemon", "Salt to taste") have neither.
+    items: z.array(
+      z.object({
+        name: z.string(),
+        qty: z.string().optional(), // freeform to preserve "2 ¼", "6-8", "½"
+        unit: z.string().optional(), // "cup", "tbsp", "oz", "g", … or absent for count items
+        // Preparation note rendered after the name ("softened", "grated", "room temp").
+        // Kept out of `name` so `name` stays a clean density-lookup and prose-matching key.
+        detail: z.string().optional(),
+        // Handle for `[[key]]` references in steps. Defaults to the slug of `name`.
+        key: z.string().regex(INGREDIENT_KEY, 'use lowercase words joined by hyphens, e.g. "glaze-lemon"').optional(),
+        // Grams override for amounts the density table can't convert ("2 medium apples").
+        // Wins over the density lookup when set.
+        grams: z.number().positive().optional(),
+      })
+    ),
+  })
+);
+
+const stepGroups = z.array(
+  z.object({
+    group: z.string().optional(),
+    items: z.array(z.string()),
+  })
+);
+
 export const recipeSchema = ({ image }: SchemaContext) =>
   z.object({
     title: z.string(),
@@ -35,35 +65,20 @@ export const recipeSchema = ({ image }: SchemaContext) =>
     yield: z.string().optional(),
     oven: z.string().optional(),
     tools: z.array(z.string()).default([]),
-    ingredients: z.array(
-      z.object({
-        group: z.string().optional(),
-        // Each item is structured so the recipe page can convert US measurements to grams.
-        // qty/unit are optional: count or loose items ("1 lemon", "Salt to taste") have neither.
-        items: z.array(
-          z.object({
-            name: z.string(),
-            qty: z.string().optional(), // freeform to preserve "2 ¼", "6-8", "½"
-            unit: z.string().optional(), // "cup", "tbsp", "oz", "g", … or absent for count items
-            // Preparation note rendered after the name ("softened", "grated", "room temp").
-            // Kept out of `name` so `name` stays a clean density-lookup and prose-matching key.
-            detail: z.string().optional(),
-            // Handle for `[[key]]` references in steps. Defaults to the slug of `name`.
-            key: z.string().regex(INGREDIENT_KEY, 'use lowercase words joined by hyphens, e.g. "glaze-lemon"').optional(),
-            // Grams override for amounts the density table can't convert ("2 medium apples").
-            // Wins over the density lookup when set.
-            grams: z.number().positive().optional(),
-          })
-        ),
-      })
-    ),
-    steps: z.array(
-      z.object({
-        group: z.string().optional(),
-        items: z.array(z.string()),
-      })
-    ),
+    ingredients: ingredientGroups,
+    steps: stepGroups,
     notes: z.array(z.string()).default([]),
+    // A vegan version of the recipe, shown by the page's "Vegan version" button. It always lists
+    // its own full ingredients; `steps` and `notes` replace the originals when given and are
+    // inherited when omitted. `[[key]]` references — inherited steps included — resolve against
+    // the vegan ingredients, so a swap keeps the original's key ("vegan butter", key "butter").
+    vegan: z
+      .object({
+        ingredients: ingredientGroups.min(1),
+        steps: stepGroups.min(1).optional(),
+        notes: z.array(z.string()).optional(),
+      })
+      .optional(),
     image: image().optional(),
     draft: z.boolean().default(false),
   });

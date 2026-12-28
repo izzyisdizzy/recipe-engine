@@ -40,7 +40,7 @@ function toggleMarkup(label: string): string {
 
 function setup({ toggles = 2, list = true } = {}) {
   document.body.innerHTML =
-    (list ? '<div id="ingredients-list" data-units="us"></div>' : '') +
+    (list ? '<div id="ingredients-list" class="rx-ingredients" data-units="us"></div>' : '') +
     Array.from({ length: toggles }, (_, i) => toggleMarkup(`units ${i}`)).join('');
   initUnitsToggle();
   const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-units-toggle]'));
@@ -122,6 +122,14 @@ describe('initUnitsToggle', () => {
     const { grams } = setup();
     grams[0].click();
     expect(localStorage.getItem(UNITS_KEY)).toBe('grams');
+  });
+
+  it('drives the ingredient list of every recipe version', () => {
+    const { grams } = setup();
+    document.body.insertAdjacentHTML('beforeend', '<div class="rx-ingredients" data-units="us"></div>');
+    initUnitsToggle();
+    grams[0].click();
+    for (const el of document.querySelectorAll<HTMLElement>('.rx-ingredients')) expect(el.dataset.units).toBe('grams');
   });
 
   it('emits no duplicate ids across the two renderings', () => {

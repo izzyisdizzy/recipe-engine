@@ -5,7 +5,7 @@ extracted as a package for Astro sites:
 
 | Export | What it does |
 | :-- | :-- |
-| `@izzy/recipe-engine/components/Recipe.astro` | A full recipe page body: meta (yield, prep, cook, oven), tools, ingredients with a scale control (⅓ ½ 1× 2× 3×) and a US ↔ grams toggle, linked steps (`[[key]]` references + lexical matching) with popovers and "Show amounts", notes |
+| `@izzy/recipe-engine/components/Recipe.astro` | A full recipe page body: meta (yield, prep, cook, oven), tools, ingredients with a scale control (⅓ ½ 1× 2× 3×) and a US ↔ grams toggle, linked steps (`[[key]]` references + lexical matching) with popovers and "Show amounts", notes, and a "Vegan version" button for recipes that have one |
 | `@izzy/recipe-engine/components/RecipeCard.astro` | One searchable/filterable row for a recipe index |
 | `@izzy/recipe-engine/styles/recipes.css` | Styles for the recipe page (`.rx-*`, including the section windows), the popovers, inline amounts and the typeahead, plus Tailwind `@source` registration — **required** with the components |
 | `@izzy/recipe-engine/styles/theme.css` | Default Dizzy token values, for sites that don't define the Dizzy tokens themselves |
@@ -16,7 +16,7 @@ extracted as a package for Astro sites:
 | `@izzy/recipe-engine/markdown` | Inline markdown rendering for steps and notes |
 | `@izzy/recipe-engine/ingredient-suggest` | Ranking for an ingredient-name typeahead |
 | `@izzy/recipe-engine/ingredient-typeahead` | The typeahead itself for an upload form: `initIngredientTypeahead(form, densities)` — ghost-text completion + listbox, styled by `recipes.css` |
-| `@izzy/recipe-engine/ingredient-popover`, `/recipe-units`, `/recipe-amounts`, `/recipe-scale` | The client scripts the `Recipe` component runs (exported for reuse/testing) |
+| `@izzy/recipe-engine/ingredient-popover`, `/recipe-units`, `/recipe-amounts`, `/recipe-scale`, `/recipe-version` | The client scripts the `Recipe` component runs (exported for reuse/testing) |
 | `@izzy/recipe-engine/seed/densities.json` | A starter density table (grams per cup) |
 
 ## Install
@@ -114,6 +114,25 @@ steps:
 ingredient list, the step popovers and inline amounts, grams, and `servings`. Fractions stay
 exact (¼ × ⅓ shows "1/12"). Amounts typed straight into step prose and the freeform `yield` are
 not scaled, and the choice isn't stored — a recipe always opens as written.
+
+**Vegan versions (v2.4.0).** An optional `vegan` block gives a recipe a "Vegan version" button in
+its header, which swaps the ingredients, steps and notes in place:
+
+```yaml
+vegan:
+  ingredients: # required, and always the full list
+    - items:
+        - { name: "vegan butter", key: "butter", qty: "½", unit: "cup" }
+  steps: # optional: replaces the original steps; omit to reuse them
+    - items: ["Cream the [[butter]]."]
+  notes: ["Chill the dough longer."] # optional: replaces the original notes; omit to reuse them
+```
+
+`[[key]]` references, including those in reused steps, resolve against the vegan ingredients, so
+give a swap the original's `key` (as above) or the build fails. Everything else (title, tools,
+times, yield, oven) is shared. Units, scale and "Show amounts" carry across the swap; a recipe
+always opens on the original. The vegan windows get the ids `rx-ingredients-vegan`,
+`rx-steps-vegan` and `rx-notes-vegan`.
 
 **Typeahead ghost alignment.** `.ing-ta-ghost` takes its padding and border width from
 `--ing-ta-ghost-padding` / `--ing-ta-ghost-border` (defaults `0.5rem 0.75rem` / `1px`). Set them
