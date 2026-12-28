@@ -44,13 +44,26 @@ const { title, description, category, prepTime, cookTime, servings, tools, ingre
 const recipeYield = recipe.data.yield;
 const oven = recipe.data.oven;
 
+interface MetaItem {
+  label: string;
+  value: string;
+  servings?: number;
+  /** Set when the value differs between versions; client/recipe-version.ts shows one at a time. */
+  version?: 'original' | 'vegan';
+}
+
+// The vegan version's own cook time, when it has one, takes the original's place in the strip.
+const veganCook = vegan?.cookTime;
 const meta = [
   recipeYield && { label: 'Yield', value: recipeYield },
   servings !== undefined && { label: 'Serves', value: String(servings), servings },
   prepTime !== undefined && { label: 'Prep', value: `${prepTime} min` },
-  cookTime !== undefined && { label: 'Cook', value: `${cookTime} min` },
+  cookTime !== undefined && { label: 'Cook', value: `${cookTime} min`, version: veganCook === undefined ? undefined : 'original' },
+  veganCook !== undefined && { label: 'Cook', value: `${veganCook} min`, version: 'vegan' },
   oven && { label: 'Oven', value: oven },
-].filter((m): m is { label: string; value: string; servings?: number } => Boolean(m));
+].filter((m): m is MetaItem => Boolean(m));
+// With nothing but a vegan cook time, the original has no strip to show.
+const metaVersion = meta.every((m) => m.version === 'vegan') ? 'vegan' : undefined;
 
 // An item's grams: its explicit override if it has one, else the density-table conversion.
 const gramsOf = (item: StructuredItem): number | null =>
@@ -180,9 +193,9 @@ const noteSets: { id?: Version['id']; suffix: string; notes: string[] }[] = vega
     )}
 
     {meta.length > 0 && (
-      <dl class="rx-meta">
+      <dl class="rx-meta" data-recipe-version={metaVersion} hidden={metaVersion === 'vegan'}>
         {meta.map((m) => (
-          <div>
+          <div data-recipe-version={m.version} hidden={m.version === 'vegan'}>
             <dt>{m.label}</dt>
             <dd data-servings={m.servings}>{m.value}</dd>
           </div>

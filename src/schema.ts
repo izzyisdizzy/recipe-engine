@@ -69,7 +69,7 @@ export const recipeSchema = ({ image }: SchemaContext) =>
     steps: stepGroups,
     notes: z.array(z.string()).default([]),
     // A vegan version of the recipe, shown by the page's "Vegan version" button. It always lists
-    // its own full ingredients; `steps` and `notes` replace the originals when given and are
+    // its own full ingredients; `steps`, `notes` and `cookTime` replace the originals when given and are
     // inherited when omitted. `[[key]]` references — inherited steps included — resolve against
     // the vegan ingredients, so a swap keeps the original's key ("vegan butter", key "butter").
     vegan: z
@@ -78,6 +78,7 @@ export const recipeSchema = ({ image }: SchemaContext) =>
         steps: stepGroups.min(1).optional(),
         // Never empty: /upload can't tell an empty list from "same notes", so it isn't allowed.
         notes: z.array(z.string()).min(1).optional(),
+        cookTime: z.number().int().nonnegative().optional(),
       })
       .optional(),
     image: image().optional(),

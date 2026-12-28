@@ -126,11 +126,13 @@ vegan:
   steps: # optional: replaces the original steps; omit to reuse them
     - items: ["Cream the [[butter]]."]
   notes: ["Chill the dough longer."] # optional: replaces the original notes; omit to reuse them
+  cookTime: 14 # optional: replaces the original cook time
 ```
 
 `[[key]]` references, including those in reused steps, resolve against the vegan ingredients, so
 give a swap the original's `key` (as above) or the build fails. Everything else (title, tools,
-times, yield, oven) is shared. `steps` and `notes` can't be empty lists. Units, scale and "Show amounts" carry across the swap; a recipe
+prep time, yield, oven) is shared. `steps` and `notes` can't be empty lists. Units, scale and
+"Show amounts" carry across the swap; a recipe
 always opens on the original. The vegan windows get the ids `rx-ingredients-vegan`,
 `rx-steps-vegan` and `rx-notes-vegan`.
 

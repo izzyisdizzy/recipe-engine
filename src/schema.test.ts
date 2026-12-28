@@ -21,6 +21,11 @@ describe('recipeSchema vegan', () => {
     expect(schema.safeParse({ ...base, vegan: { ingredients, notes: [] } }).success).toBe(false);
   });
 
+  it('takes its own cook time, held to the same rule as the original', () => {
+    expect(schema.parse({ ...base, vegan: { ingredients, cookTime: 14 } }).vegan?.cookTime).toBe(14);
+    expect(schema.safeParse({ ...base, vegan: { ingredients, cookTime: 1.5 } }).success).toBe(false);
+  });
+
   it('rejects a vegan version with no ingredients', () => {
     expect(schema.safeParse({ ...base, vegan: { notes: ['Swap the butter.'] } }).success).toBe(false);
     expect(schema.safeParse({ ...base, vegan: { ingredients: [] } }).success).toBe(false);
