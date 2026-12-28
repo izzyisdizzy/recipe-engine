@@ -1,9 +1,10 @@
 ---
 /**
  * A full recipe: title, meta, tools, ingredients (with the scale control and the US ↔ grams
- * toggle), linked steps
- * (popovers + "Show amounts"), and notes — as a bare <article>. It deliberately does not wrap
- * itself in a page layout; the consuming site supplies its own shell around it. Each section is a
+ * toggle), linked steps (popovers + "Show amounts"), and notes — as a bare <article>. A recipe
+ * with a `vegan` version also gets a button that swaps its ingredients, steps and notes for the
+ * vegan ones. It deliberately does not wrap itself in a page layout; the consuming site supplies
+ * its own shell around it. Each section is a
  * Dizzy window (`dz-window`, titled like a file: ingredients.txt, steps.txt, ...) whose heading and
  * toggles form the first row of the window body; the bar carries only the lights and file name.
  *
@@ -19,7 +20,7 @@ import ScaleControl from './ScaleControl.astro';
 import RecipeWindow from './RecipeWindow.astro';
 import type { RecipeEntry } from '../schema';
 import { toGrams, formatGrams, withDetail, type Densities } from '../units';
-import { buildIngredientIndex, createLinkState, linkStep, type StructuredItem } from '../ingredients';
+import { buildIngredientIndex, createLinkState, linkStep, type IngredientGroup, type StructuredItem } from '../ingredients';
 import { isScalable } from '../scale';
 
 interface Props {
@@ -39,81 +40,151 @@ interface Props {
 }
 
 const { recipe, densities, editHref, printable = true } = Astro.props;
-const { title, description, category, prepTime, cookTime, servings, tools, ingredients, steps, notes } = recipe.data;
+const { title, description, category, prepTime, cookTime, servings, tools, ingredients, steps, notes, vegan } = recipe.data;
 const recipeYield = recipe.data.yield;
 const oven = recipe.data.oven;
 
-const meta = [
+interface MetaItem {
+  label: string;
+  value: string;
+  servings?: number;
+  /** Set when the value differs between versions; client/recipe-version.ts shows one at a time. */
+  version?: 'original' | 'vegan';
+}
+
+// The vegan version's own cook time, when it has one, takes the original's place in the strip.
+const veganCook = vegan?.cookTime;
+const metaItems: (MetaItem | false | '' | undefined)[] = [
   recipeYield && { label: 'Yield', value: recipeYield },
   servings !== undefined && { label: 'Serves', value: String(servings), servings },
   prepTime !== undefined && { label: 'Prep', value: `${prepTime} min` },
-  cookTime !== undefined && { label: 'Cook', value: `${cookTime} min` },
+  cookTime !== undefined && { label: 'Cook', value: `${cookTime} min`, version: veganCook === undefined ? undefined : 'original' },
+  veganCook !== undefined && { label: 'Cook', value: `${veganCook} min`, version: 'vegan' },
   oven && { label: 'Oven', value: oven },
-].filter((m): m is { label: string; value: string; servings?: number } => Boolean(m));
+];
+const meta = metaItems.filter((m): m is MetaItem => Boolean(m));
+// With nothing but a vegan cook time, the original has no strip to show.
+const metaVersion = meta.every((m) => m.version === 'vegan') ? 'vegan' : undefined;
 
 // An item's grams: its explicit override if it has one, else the density-table conversion.
 const gramsOf = (item: StructuredItem): number | null =>
   item.grams ?? toGrams(item.qty, item.unit, item.name, densities);
 
-// Precompute each ingredient's amount (US and, where convertible, grams) separately from its
-// name, so the amount can be set in mono. Items that can't be converted have grams === null
-// and always show the US text. A quantity the scale control can multiply also keeps its raw
-// qty/unit (and unrounded grams), emitted as data attributes for client/recipe-scale.ts.
-const ingredientGroups = ingredients.map((group) => ({
-  group: group.group,
-  items: group.items.map((item) => {
-    const grams = gramsOf(item);
-    const qty = (item.qty ?? '').trim();
-    const unit = (item.unit ?? '').trim();
-    const scalable = isScalable(qty);
-    return {
-      name: withDetail(item.name, item.detail),
-      us: [qty, unit].filter(Boolean).join(' '),
-      grams: grams === null ? null : formatGrams(grams),
-      qty: scalable ? qty : undefined,
-      unit: scalable && unit ? unit : undefined,
-      gramsValue: scalable ? grams : null,
-    };
-  }),
-}));
-const anyScalable = ingredientGroups.some((group) => group.items.some((item) => item.qty !== undefined));
-const anyConvertible = ingredientGroups.some((group) => group.items.some((item) => item.grams !== null));
+/** Everything the page shows for one version of the recipe (the original, or the vegan one). */
+interface Version {
+  /** `data-recipe-version` value; client/recipe-version.ts shows the sections of one at a time. */
+  id: 'original' | 'vegan';
+  ingredients: IngredientGroup[];
+  steps: RecipeEntry['data']['steps'];
+}
 
-// Index the recipe's ingredients so mentions in the step prose can be linked to their
-// measurement. `tools` is the avoid list: a tool name that happens to contain an ingredient
-// word ("Egg beater") must not pull that ingredient's amount into the prose.
-const ingredientIndex = buildIngredientIndex(
-  ingredients,
-  (item) => {
-    const grams = gramsOf(item);
-    return grams === null ? null : formatGrams(grams);
-  },
-  tools,
-  { gramsOf }
-);
-// Link every step up front, in render order — `[[key]]` references explicitly, other prose
-// lexically. One state object threads the popover id counter, the set of ingredients that
-// already have an inline amount (only the first mention of each gets one), and the count of
-// mentions that took one — which gates the "Show amounts" button. Order matters, so this must
-// stay a plain map. An unknown or ambiguous [[key]] throws here and fails the build.
-const linkState = createLinkState();
-const stepGroups = steps.map((group) => ({
-  group: group.group,
-  items: group.items.map((step) => linkStep(step, ingredientIndex, linkState)),
-}));
-const hasInlineAmounts = (linkState.inlineable ?? 0) > 0;
-// The Steps-header units toggle drives the amounts baked into the prose — popovers included —
-// so it earns its place only when a step actually names an ingredient.
-const anyStepAmounts = anyConvertible && linkState.n > 0;
+// Popover ids number on across versions, since both are in the page at once.
+let nextPopoverId = 0;
+
+function buildVersion({ id, ingredients, steps }: Version) {
+  // Precompute each ingredient's amount (US and, where convertible, grams) separately from its
+  // name, so the amount can be set in mono. Items that can't be converted have grams === null
+  // and always show the US text. A quantity the scale control can multiply also keeps its raw
+  // qty/unit (and unrounded grams), emitted as data attributes for client/recipe-scale.ts.
+  const ingredientGroups = ingredients.map((group) => ({
+    group: group.group,
+    items: group.items.map((item) => {
+      const grams = gramsOf(item);
+      const qty = (item.qty ?? '').trim();
+      const unit = (item.unit ?? '').trim();
+      const scalable = isScalable(qty);
+      return {
+        name: withDetail(item.name, item.detail),
+        us: [qty, unit].filter(Boolean).join(' '),
+        grams: grams === null ? null : formatGrams(grams),
+        qty: scalable ? qty : undefined,
+        unit: scalable && unit ? unit : undefined,
+        gramsValue: scalable ? grams : null,
+      };
+    }),
+  }));
+  const anyScalable = ingredientGroups.some((group) => group.items.some((item) => item.qty !== undefined));
+  const anyConvertible = ingredientGroups.some((group) => group.items.some((item) => item.grams !== null));
+
+  // Index the version's ingredients so mentions in the step prose can be linked to their
+  // measurement. `tools` is the avoid list: a tool name that happens to contain an ingredient
+  // word ("Egg beater") must not pull that ingredient's amount into the prose.
+  const ingredientIndex = buildIngredientIndex(
+    ingredients,
+    (item) => {
+      const grams = gramsOf(item);
+      return grams === null ? null : formatGrams(grams);
+    },
+    tools,
+    { gramsOf }
+  );
+  // Link every step up front, in render order — `[[key]]` references explicitly, other prose
+  // lexically. One state object threads the popover id counter, the set of ingredients that
+  // already have an inline amount (only the first mention of each gets one), and the count of
+  // mentions that took one — which gates the "Show amounts" button. Order matters, so this must
+  // stay a plain map. An unknown or ambiguous [[key]] throws here and fails the build.
+  const firstPopoverId = nextPopoverId;
+  const linkState = { ...createLinkState(), n: firstPopoverId };
+  let stepGroups;
+  try {
+    stepGroups = steps.map((group) => ({
+      group: group.group,
+      items: group.items.map((step) => linkStep(step, ingredientIndex, linkState)),
+    }));
+  } catch (cause) {
+    // Name the version: inherited steps read fine against the original's ingredients.
+    if (id === 'original' || !(cause instanceof Error)) throw cause;
+    throw new Error(`${cause.message} (in the ${id} version of "${title}")`, { cause });
+  }
+  nextPopoverId = linkState.n;
+
+  return {
+    id,
+    // Element ids are suffixed on the vegan sections, so the original's never change.
+    suffix: id === 'original' ? '' : `-${id}`,
+    ingredientGroups,
+    stepGroups,
+    anyScalable,
+    anyConvertible,
+    hasInlineAmounts: (linkState.inlineable ?? 0) > 0,
+    // The Steps-header units toggle drives the amounts baked into the prose — popovers included —
+    // so it earns its place only when a step actually names an ingredient.
+    anyStepAmounts: anyConvertible && linkState.n > firstPopoverId,
+  };
+}
+
+const versions = [buildVersion({ id: 'original', ingredients, steps })];
+if (vegan) versions.push(buildVersion({ id: 'vegan', ingredients: vegan.ingredients, steps: vegan.steps ?? steps }));
+
+// Per recipe, not per version: the chosen scale (and the scaled Serves value) carries across the
+// swap, so the control has to be there to undo it even in a version with nothing to scale.
+const anyScalable = versions.some((v) => v.anyScalable);
+
+// Notes the vegan version doesn't replace belong to both, so they carry no version and never hide.
+const noteSets: { id?: Version['id']; suffix: string; notes: string[] }[] = vegan?.notes
+  ? [
+      { id: 'original' as const, suffix: '', notes },
+      { id: 'vegan' as const, suffix: '-vegan', notes: vegan.notes },
+    ]
+  : [{ suffix: '', notes }];
 ---
 
 <article class="rx-recipe">
   <header>
     <!-- The tag gets its own line: Dizzy's bouncify makes the title inline-block, which would
          otherwise flow it up beside the tag. -->
-    <p class="rx-kicker"><span class="dz-tag dz-tag--pink">{category}</span></p>
+    <p class="rx-kicker"><span class="dz-tag dz-tag--pink">{category}</span>{vegan && <span class="dz-tag rx-vegan-tag" data-recipe-version="vegan" hidden>vegan</span>}</p>
     <h1 class="rx-title" data-dz-bounce="once">{title}</h1>
     {description && <p class="rx-lede">{description}</p>}
+    <!-- Hidden until client/recipe-version.ts runs, like Print. The div gives it its own line: the
+         bounced title is inline-block, so it would otherwise flow up beside it. -->
+    {vegan && (
+      <div>
+        <button type="button" class="dz-btn dz-btn--ghost dz-btn--sm rx-vegan-btn" data-vegan-toggle aria-pressed="false" hidden>
+          <span aria-hidden="true">🌱</span> Vegan version
+        </button>
+      </div>
+    )}
     {(editHref || printable) && (
       <div class="rx-actions">
         {editHref && <a href={editHref} class="auth-only dz-link rx-edit">✎ Edit recipe</a>}
@@ -123,9 +194,9 @@ const anyStepAmounts = anyConvertible && linkState.n > 0;
     )}
 
     {meta.length > 0 && (
-      <dl class="rx-meta">
+      <dl class="rx-meta" data-recipe-version={metaVersion} hidden={metaVersion === 'vegan'}>
         {meta.map((m) => (
-          <div>
+          <div data-recipe-version={m.version} hidden={m.version === 'vegan'}>
             <dt>{m.label}</dt>
             <dd data-servings={m.servings}>{m.value}</dd>
           </div>
@@ -145,73 +216,79 @@ const anyStepAmounts = anyConvertible && linkState.n > 0;
     </RecipeWindow>
   )}
 
-  <RecipeWindow title="ingredients.txt" labelledby="rx-ingredients">
-    <div class="rx-section__head">
-      <h2 id="rx-ingredients" class="rx-h2">Ingredients</h2>
-      <div class="rx-section__tools">
-        {anyScalable && <ScaleControl />}
-        {anyConvertible && <UnitsToggle />}
-      </div>
-    </div>
-    {anyScalable && <p class="rx-scale-note" role="status" data-scale-status></p>}
-    <div id="ingredients-list" class="rx-ingredients" data-units="us">
-      {ingredientGroups.map((group) => (
-        <div>
-          {group.group && <h3 class="rx-h3">{group.group}</h3>}
-          <ul class="rx-ing-list">
-            {group.items.map((item) => (
-              <li class:list={['rx-ing', { 'is-convertible': item.grams !== null }]}>
-                {item.us && <span class="rx-amt ing-us" data-qty={item.qty} data-unit={item.unit}>{item.us}</span>}
-                {item.grams !== null && <span class="rx-amt ing-grams" data-grams={item.gramsValue}>{item.grams}</span>}
-                <span class="rx-ing__name">{item.name}</span>
-              </li>
-            ))}
-          </ul>
+  <!-- Every version's windows are direct children of the article (never wrapped), so a site can lay
+       them out in a grid. Only the original's show until the "Vegan version" button is pressed. -->
+  {versions.map((v) => (
+    <Fragment>
+      <RecipeWindow title="ingredients.txt" labelledby={`rx-ingredients${v.suffix}`} version={vegan && v.id}>
+        <div class="rx-section__head">
+          <h2 id={`rx-ingredients${v.suffix}`} class="rx-h2">Ingredients</h2>
+          <div class="rx-section__tools">
+            {anyScalable && <ScaleControl />}
+            {v.anyConvertible && <UnitsToggle />}
+          </div>
         </div>
-      ))}
-    </div>
-  </RecipeWindow>
-
-  <RecipeWindow title="steps.txt" labelledby="rx-steps">
-    <div class="rx-section__head">
-      <h2 id="rx-steps" class="rx-h2">Steps</h2>
-      <div class="rx-section__tools">
-        {hasInlineAmounts && (
-          <button type="button" id="amounts-toggle" aria-pressed="false" class="dz-btn dz-btn--ghost dz-btn--sm rx-amounts-btn">
-            Show amounts
-          </button>
-        )}
-        {anyStepAmounts && <UnitsToggle label="Ingredient units in steps" />}
-      </div>
-    </div>
-    {anyScalable && (
-      <p class="rx-scale-note rx-scale-note--steps">Amounts written into the step text aren't scaled.</p>
-    )}
-    {stepGroups.map((group) => (
-      <div class="rx-step-group">
-        {group.group && <h3 class="rx-h3">{group.group}</h3>}
-        <ol class="rx-steps">
-          {group.items.map((html, i) => (
-            <li class="rx-step">
-              <span class="rx-step__num" aria-hidden="true">{i + 1}</span>
-              <span class="rx-step__text" set:html={html} />
-            </li>
+        {anyScalable && <p class="rx-scale-note" role="status" data-scale-status></p>}
+        <div id={`ingredients-list${v.suffix}`} class="rx-ingredients" data-units="us">
+          {v.ingredientGroups.map((group) => (
+            <div>
+              {group.group && <h3 class="rx-h3">{group.group}</h3>}
+              <ul class="rx-ing-list">
+                {group.items.map((item) => (
+                  <li class:list={['rx-ing', { 'is-convertible': item.grams !== null }]}>
+                    {item.us && <span class="rx-amt ing-us" data-qty={item.qty} data-unit={item.unit}>{item.us}</span>}
+                    {item.grams !== null && <span class="rx-amt ing-grams" data-grams={item.gramsValue}>{item.grams}</span>}
+                    <span class="rx-ing__name">{item.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ol>
-      </div>
-    ))}
-  </RecipeWindow>
+        </div>
+      </RecipeWindow>
 
-  {notes.length > 0 && (
-    <RecipeWindow title="notes.txt" labelledby="rx-notes">
+      <RecipeWindow title="steps.txt" labelledby={`rx-steps${v.suffix}`} version={vegan && v.id}>
+        <div class="rx-section__head">
+          <h2 id={`rx-steps${v.suffix}`} class="rx-h2">Steps</h2>
+          <div class="rx-section__tools">
+            {v.hasInlineAmounts && (
+              <button type="button" data-amounts-toggle aria-pressed="false" class="dz-btn dz-btn--ghost dz-btn--sm rx-amounts-btn">
+                Show amounts
+              </button>
+            )}
+            {v.anyStepAmounts && <UnitsToggle label="Ingredient units in steps" />}
+          </div>
+        </div>
+        {anyScalable && (
+          <p class="rx-scale-note rx-scale-note--steps">Amounts written into the step text aren't scaled.</p>
+        )}
+        {v.stepGroups.map((group) => (
+          <div class="rx-step-group">
+            {group.group && <h3 class="rx-h3">{group.group}</h3>}
+            <ol class="rx-steps">
+              {group.items.map((html, i) => (
+                <li class="rx-step">
+                  <span class="rx-step__num" aria-hidden="true">{i + 1}</span>
+                  <span class="rx-step__text" set:html={html} />
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </RecipeWindow>
+    </Fragment>
+  ))}
+
+  {noteSets.map(({ id, suffix, notes }) => notes.length > 0 && (
+    <RecipeWindow title="notes.txt" labelledby={`rx-notes${suffix}`} version={id}>
       <div class="rx-section__head">
-        <h2 id="rx-notes" class="rx-h2">Notes</h2>
+        <h2 id={`rx-notes${suffix}`} class="rx-h2">Notes</h2>
       </div>
       <ul class="rx-notes">
         {notes.map((note) => <li>{note}</li>)}
       </ul>
     </RecipeWindow>
-  )}
+  ))}
 </article>
 
 <script>
@@ -220,6 +297,7 @@ const anyStepAmounts = anyConvertible && linkState.n > 0;
   import { initAmountsToggle } from '../client/recipe-amounts';
   import { initRecipeScale } from '../client/recipe-scale';
   import { initRecipePrint } from '../client/recipe-print';
+  import { initRecipeVersion } from '../client/recipe-version';
 
   // Tap-toggle + dismissal for the ingredient-measurement popovers in the steps (hover/focus
   // are pure CSS; this only adds touch and Escape/outside-click behavior).
@@ -236,4 +314,7 @@ const anyStepAmounts = anyConvertible && linkState.n > 0;
 
   // "Print" — reveal the header button and open the print dialog on click.
   initRecipePrint();
+
+  // "Vegan version" — swap the ingredients, steps and notes for the vegan ones and back.
+  initRecipeVersion();
 </script>

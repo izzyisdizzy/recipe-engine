@@ -21,8 +21,11 @@ package instead of externalizing it.
   `ingredient-popover` (both client-side, but they emit only hand-written `.ing-*` classes —
   never Tailwind utilities, since `src/` root is not scanned).
 - `src/client/` — client scripts that toggle **Tailwind utility classes**
-  (`recipe-units`, `recipe-amounts`), plus `recipe-scale`, which toggles none — it rewrites
-  amount text — and `recipe-print`, which reveals the header's print button.
+  (`recipe-units`, `recipe-amounts`, …), plus `recipe-scale`, which toggles none — it rewrites
+  amount text — `recipe-print`, which reveals the header's print button, and `recipe-version`,
+  which swaps a recipe's original and vegan sections via `hidden` (`data-recipe-version`).
+  `Recipe.astro` renders every version, so a control can be on the page twice: client scripts must
+  drive all copies, never look one up by id.
 - `src/components/` — `Recipe.astro`, `RecipeCard.astro`, `UnitsToggle.astro`, `ScaleControl.astro`. Since v2 they
   render on Dizzy: `dz-*` classes plus the hand-written `.rx-*` rules in `styles/recipes.css`.
 - `styles/recipes.css` — hand-written `.ing-*` styles + the `@source` registration.

@@ -4,7 +4,7 @@
  * Both renderings of the amount — the ingredient list and the measurements baked into the
  * step prose — ship with US *and* grams text in the HTML, so switching is pure CSS: this
  * module only stamps the chosen mode and keeps the buttons in sync. The mode goes on the
- * ingredient list and on <html> (for the step amounts, which live in `set:html` content).
+ * ingredient list (each version's, when the recipe has a vegan one) and on <html> (for the step amounts, which live in `set:html` content).
  *
  * The control is rendered more than once per page (Ingredients header, Steps header) but is
  * one control: every instance's buttons are driven from this single apply(). The choice is
@@ -16,17 +16,17 @@
 export const UNITS_KEY = 'izzy-recipe-units';
 
 export function initUnitsToggle(): void {
-  const list = document.getElementById('ingredients-list');
+  const lists = Array.from(document.querySelectorAll<HTMLElement>('.rx-ingredients'));
   const buttons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-units-toggle] [data-units-btn]')
   );
   // A page may have the list with no toggle (nothing convertible) — or, in principle, the
   // reverse. Only bail when there is nothing at all to drive.
-  if (!list && buttons.length === 0) return;
+  if (lists.length === 0 && buttons.length === 0) return;
 
   const apply = (units: string) => {
     const mode = units === 'grams' ? 'grams' : 'us';
-    if (list) list.dataset.units = mode;
+    for (const list of lists) list.dataset.units = mode;
     document.documentElement.dataset.units = mode;
     for (const btn of buttons) btn.setAttribute('aria-pressed', String(btn.dataset.unitsBtn === mode));
   };

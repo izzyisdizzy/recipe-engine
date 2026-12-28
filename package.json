@@ -1,6 +1,6 @@
 {
   "name": "@izzy/recipe-engine",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Recipes for Astro sites on the Dizzy design system: content schema, US-to-grams conversion, ingredient/step linking with [[key]] references, the recipe page + index row components, and an ingredient-name typeahead.",
   "type": "module",
   "repository": "github:izzyisdizzy/recipe-engine",
@@ -28,6 +28,7 @@
     "./recipe-units": "./src/client/recipe-units.ts",
     "./recipe-amounts": "./src/client/recipe-amounts.ts",
     "./recipe-scale": "./src/client/recipe-scale.ts",
+    "./recipe-version": "./src/client/recipe-version.ts",
     "./components/Recipe.astro": "./src/components/Recipe.astro",
     "./components/RecipeCard.astro": "./src/components/RecipeCard.astro",
     "./styles/recipes.css": "./styles/recipes.css",

@@ -12,12 +12,14 @@ interface Props {
   title: string;
   /** Id of the section's <h2>, for aria-labelledby. */
   labelledby: string;
+  /** The recipe version this section belongs to; omit when it shows in every version. */
+  version?: 'original' | 'vegan';
 }
 
-const { title, labelledby } = Astro.props;
+const { title, labelledby, version } = Astro.props;
 ---
 
-<section class="dz-window rx-window" aria-labelledby={labelledby}>
+<section class="dz-window rx-window" aria-labelledby={labelledby} data-recipe-version={version} hidden={version === 'vegan'}>
   <div class="dz-window__bar">
     <span class="dz-window__lights" aria-hidden="true"><span class="dz-window__light"></span><span class="dz-window__light"></span><span class="dz-window__light"></span></span>
     <span class="dz-window__title" aria-hidden="true">{title}</span>

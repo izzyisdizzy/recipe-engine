@@ -18,17 +18,19 @@ interface Props {
 }
 
 const { recipe, href = `/recipes/${recipe.id}/`, editHref } = Astro.props;
-const { title, category, keywords, tools, ingredients, steps, image } = recipe.data;
+const { title, category, keywords, tools, ingredients, steps, vegan, image } = recipe.data;
 
 // Everything a keyword search should match against, folded into one lowercase string. Step
-// text is searched with any [[key|label]] brackets reduced to what the reader sees.
+// text is searched with any [[key|label]] brackets reduced to what the reader sees. A vegan version
+// adds its own ingredients and steps, and the word "vegan" itself.
 const searchText = [
   title,
   category,
   ...keywords,
   ...tools,
-  ...ingredients.flatMap((group) => [group.group ?? '', ...group.items.map(ingredientLabel)]),
-  ...steps.flatMap((group) => [
+  vegan ? 'vegan' : '',
+  ...[...ingredients, ...(vegan?.ingredients ?? [])].flatMap((group) => [group.group ?? '', ...group.items.map(ingredientLabel)]),
+  ...[...steps, ...(vegan?.steps ?? [])].flatMap((group) => [
     group.group ?? '',
     ...group.items.map((step) => step.replace(/\[\[\s*([^\]|]+?)\s*(?:\|\s*([^\]]+?)\s*)?\]\]/g, (_, key, label) => label ?? key.replace(/-/g, ' '))),
   ]),

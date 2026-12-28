@@ -30,6 +30,7 @@
 }
 
 .rx-kicker { margin: 0; }
+.rx-vegan-tag { margin-left: var(--space-2); }
 
 .rx-title {
   margin: var(--space-3) 0 0;
@@ -46,6 +47,9 @@
   line-height: 29px;
   color: var(--ink-muted);
 }
+
+/* The "Vegan version" button (client/recipe-version.ts), on its own line under the lede. */
+.rx-vegan-btn { margin-top: var(--space-4); }
 
 /* The header's action row: the (auth-gated) edit link and the print button. */
 .rx-actions {
@@ -187,11 +191,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* US ↔ grams in the list, driven by data-units on #ingredients-list (client/recipe-units.ts).
+/* US ↔ grams in the list, driven by data-units on .rx-ingredients (client/recipe-units.ts).
    US mode hides grams; grams mode hides the US amount only where a grams one exists, so
    count/unknown items keep their US text. */
-#ingredients-list[data-units='us'] .ing-grams { display: none; }
-#ingredients-list[data-units='grams'] .is-convertible .ing-us { display: none; }
+.rx-ingredients[data-units='us'] .ing-grams { display: none; }
+.rx-ingredients[data-units='grams'] .is-convertible .ing-us { display: none; }
 
 /* The scale control (client/recipe-scale.ts) needs script to do anything, so without it the
    recipe is simply shown as written. */
@@ -247,8 +251,10 @@
    wrap instead of spilling past the frame. */
 .rx-step__text { min-width: 0; overflow-wrap: anywhere; font-size: 18px; line-height: 29px; }
 
-/* "Show amounts" / "Hide amounts": the ghost button, filled pink while pressed. */
-.rx-amounts-btn[aria-pressed='true'] {
+/* "Show amounts" / "Hide amounts" and "Vegan version": the ghost button, filled pink while
+   pressed. */
+.rx-amounts-btn[aria-pressed='true'],
+.rx-vegan-btn[aria-pressed='true'] {
   --dz-btn-fill: var(--hotpink-soft);
   --dz-btn-fill-hover: var(--hotpink-soft);
 }
@@ -402,12 +408,13 @@
 
 /* ----------------------------------------------------------------- print */
 
-/* Paper gets the recipe, not the controls. Whatever units, scale and inline amounts are showing
-   on screen are what print, and so do the scale notes, since prose amounts stay unscaled on paper
+/* Paper gets the recipe, not the controls. Whatever version, units, scale and inline amounts are
+   showing on screen are what print, and so do the scale notes, since prose amounts stay unscaled on paper
    too. The site supplies the rest (page chrome, window frames, daylight colours). !important
    because the popover's :hover / [data-open] / inline-mode rules outrank a plain selector. */
 @media print {
   .rx-actions,
+  .rx-vegan-btn,
   .rx-section__tools,
   .ing-pop { display: none !important; }
 

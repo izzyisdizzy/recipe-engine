@@ -47,23 +47,34 @@ export function applyInlineAmounts(on: boolean): void {
   }
 }
 
-/** Wire the "Show amounts" / "Hide amounts" button, seeded from the stored preference. */
-export function initAmountsToggle(btn: HTMLElement | null = document.getElementById('amounts-toggle')): void {
-  if (!btn) return;
+/**
+ * Wire the "Show amounts" / "Hide amounts" buttons, seeded from the stored preference. A recipe
+ * with a vegan version renders one per version; like the units toggle, they are one control. A
+ * single button (or null, for none) is accepted too.
+ */
+export function initAmountsToggle(
+  btns: Iterable<HTMLElement> | HTMLElement | null = document.querySelectorAll<HTMLElement>('[data-amounts-toggle]')
+): void {
+  const buttons = btns instanceof HTMLElement ? [btns] : Array.from(btns ?? []);
+  if (buttons.length === 0) return;
 
   const apply = (on: boolean) => {
     applyInlineAmounts(on);
-    btn.textContent = on ? 'Hide amounts' : 'Show amounts';
-    btn.setAttribute('aria-pressed', String(on)); // the pressed look is CSS keyed on this
+    for (const btn of buttons) {
+      btn.textContent = on ? 'Hide amounts' : 'Show amounts';
+      btn.setAttribute('aria-pressed', String(on)); // the pressed look is CSS keyed on this
+    }
   };
 
   let stored: string | null = null;
   try { stored = localStorage.getItem(AMOUNTS_KEY); } catch { /* private mode — just default */ }
   apply(stored === 'inline'); // label and pressed state come from storage, never the static markup
 
-  btn.addEventListener('click', () => {
-    const on = btn.getAttribute('aria-pressed') !== 'true';
-    apply(on);
-    try { localStorage.setItem(AMOUNTS_KEY, on ? 'inline' : 'off'); } catch { /* non-fatal */ }
-  });
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      const on = btn.getAttribute('aria-pressed') !== 'true';
+      apply(on);
+      try { localStorage.setItem(AMOUNTS_KEY, on ? 'inline' : 'off'); } catch { /* non-fatal */ }
+    });
+  }
 }

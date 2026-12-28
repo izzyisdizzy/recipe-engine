@@ -176,6 +176,17 @@ describe('initAmountsToggle', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('keeps the buttons of both recipe versions in sync', () => {
+    document.body.innerHTML =
+      '<button data-amounts-toggle aria-pressed="false">Show amounts</button>'.repeat(2);
+    initAmountsToggle();
+    const [a, b] = document.querySelectorAll<HTMLButtonElement>('[data-amounts-toggle]');
+    b.click();
+    for (const btn of [a, b]) expect(btn.textContent).toBe('Hide amounts');
+    a.click();
+    for (const btn of [a, b]) expect(btn.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('persists the choice', () => {
     const { toggle } = setup();
     initAmountsToggle(toggle);
