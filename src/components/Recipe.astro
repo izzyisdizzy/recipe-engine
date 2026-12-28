@@ -54,14 +54,15 @@ interface MetaItem {
 
 // The vegan version's own cook time, when it has one, takes the original's place in the strip.
 const veganCook = vegan?.cookTime;
-const meta = [
+const metaItems: (MetaItem | false | '' | undefined)[] = [
   recipeYield && { label: 'Yield', value: recipeYield },
   servings !== undefined && { label: 'Serves', value: String(servings), servings },
   prepTime !== undefined && { label: 'Prep', value: `${prepTime} min` },
   cookTime !== undefined && { label: 'Cook', value: `${cookTime} min`, version: veganCook === undefined ? undefined : 'original' },
   veganCook !== undefined && { label: 'Cook', value: `${veganCook} min`, version: 'vegan' },
   oven && { label: 'Oven', value: oven },
-].filter((m): m is MetaItem => Boolean(m));
+];
+const meta = metaItems.filter((m): m is MetaItem => Boolean(m));
 // With nothing but a vegan cook time, the original has no strip to show.
 const metaVersion = meta.every((m) => m.version === 'vegan') ? 'vegan' : undefined;
 
